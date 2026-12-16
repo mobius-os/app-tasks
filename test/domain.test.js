@@ -240,3 +240,39 @@ test('out-of-range fixed times fall back to the raw expression', () => {
   assert.equal(describeCron('0 25 * * *'), '0 25 * * *')
   assert.equal(describeCron('75 9 * * *'), '75 9 * * *')
 })
+
+test('a nonempty unreadable reminder log does not clear the last good tasks', async () => {
+  const previousTasks = [{ id: 'keep' }]
+  const read = text => readTasks({
+    fetchImpl: async () => ({ ok: true, text: async () => text }),
+    previousTasks,
+  })
+  const broken = await read('{"id":"partial"')
+  assert.equal(broken.retained, true)
+  assert.equal(broken.tasks, previousTasks)
+  assert.ok(broken.error)
+
+  const empty = await read('  \n')
+  assert.deepEqual(empty, { tasks: [], error: null, retained: false })
+  const partial = await read('{"id":"new"}\n{"id":"partial"')
+  assert.equal(partial.error, null)
+  assert.deepEqual(partial.tasks.map(task => task.id), ['new'])
+})
+
+test('an invalid schedule response preserves previous jobs but an empty list clears them', async () => {
+  const previousSchedules = [{ id: 1, cron: '0 6 * * *' }]
+  const read = body => readSchedules({
+    fetchImpl: async () => ({ ok: true, json: async () => body }),
+    previousSchedules,
+  })
+  for (const body of [null, {}, [{ id: 2 }]]) {
+    const broken = await read(body)
+    assert.equal(broken.retained, true)
+    assert.equal(broken.schedules, previousSchedules)
+    assert.ok(broken.error)
+  }
+  assert.deepEqual(await read([]), { schedules: [], error: null, retained: false })
+  const partial = await read([{ id: 2 }, ...previousSchedules])
+  assert.equal(partial.error, null)
+  assert.deepEqual(partial.schedules.map(job => job.id), [1])
+})
