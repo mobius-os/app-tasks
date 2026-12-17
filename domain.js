@@ -108,6 +108,9 @@ export async function readTasks({ fetchImpl, authHeaders, previousTasks, signal,
     if (!res.ok) throw new Error(`load ${res.status}`)
     const text = await res.text()
     const tasks = foldReminders(text)
+    // Keep tolerating individual bad lines, but a nonempty log with no
+    // usable records cannot confirm that all previously read tasks are gone.
+    if (!tasks.length && text.trim()) throw new Error('Task log contains no readable reminders.')
     return { tasks, error: null, retained: false }
   } catch (err) {
     signal?.('error', { message: String(err?.message || err), source: 'load' })
@@ -196,11 +199,10 @@ export async function readSchedules({ fetchImpl, authHeaders, previousSchedules,
     const res = await fetchImpl(APP_SCHEDULES_PATH, { headers: authHeaders })
     if (!res.ok) throw new Error(`load schedules ${res.status}`)
     const raw = await res.json()
-    return {
-      schedules: sortSchedules(Array.isArray(raw) ? raw : []),
-      error: null,
-      retained: false,
-    }
+    if (!Array.isArray(raw)) throw new Error('Expected a list of schedules.')
+    const schedules = sortSchedules(raw)
+    if (raw.length && !schedules.length) throw new Error('No readable schedules in response.')
+    return { schedules, error: null, retained: false }
   } catch (err) {
     signal?.('error', { message: String(err?.message || err), source: 'schedule_load' })
     const fallback = Array.isArray(previousSchedules) ? previousSchedules : []
