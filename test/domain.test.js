@@ -205,8 +205,8 @@ test('describeCron labels minute, hourly and daily schedules', () => {
   assert.equal(describeCron('30 */1 * * *'), 'Hourly at :30')
   assert.equal(describeCron('0 */6 * * *'), 'Every 6 hours on the hour')
   assert.equal(describeCron('15 */2 * * *'), 'Every 2 hours at :15')
-  assert.equal(describeCron('0 9 * * *'), 'Daily at 9:00 AM')
-  assert.equal(describeCron('30 18 * * 1'), 'Mondays at 6:30 PM')
+  assert.equal(describeCron('0 9 * * *'), 'Daily at 09:00')
+  assert.equal(describeCron('30 18 * * 1'), 'Mondays at 18:30')
 })
 
 test('describeCron falls back to the raw expression for other shapes', () => {
@@ -230,7 +230,7 @@ test('describeCron only claims an interval that stays even across midnight and t
 test('a timezone-owned schedule shows its real cadence, not the per-minute check', () => {
   const [row] = sortSchedules([{ id: 1, name: 'Digest', cron: '* * * * *', zone_cron: '30 5 * * *', timezone: 'Europe/London' }])
   assert.equal(row.zone_cron, '30 5 * * *')
-  assert.equal(describeSchedule(row), 'Daily at 5:30 AM (Europe/London)')
+  assert.equal(describeSchedule(row), 'Daily at 05:30 (Europe/London)')
   const [plain] = sortSchedules([{ id: 2, name: 'Poll', cron: '*/15 * * * *', zone_cron: null, timezone: null }])
   assert.equal(plain.zone_cron, undefined)
   assert.equal(describeSchedule(plain), 'Every 15 minutes')

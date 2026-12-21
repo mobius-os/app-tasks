@@ -153,9 +153,7 @@ function fmtHour(minute, hour) {
   const h = Number(hour)
   const m = Number(minute)
   if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) return null
-  const suffix = h >= 12 ? 'PM' : 'AM'
-  const displayHour = h % 12 || 12
-  return `${displayHour}:${String(m).padStart(2, '0')} ${suffix}`
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
 // The step of a `*` or `*/N` cron field, only when its runs are evenly spaced.
