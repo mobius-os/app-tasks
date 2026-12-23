@@ -199,7 +199,7 @@ const BACK = <ArrowLeft aria-hidden="true" />
 function fmtAbs(unixSec) {
   const normalized = normalizeUnixSeconds(unixSec)
   if (!normalized) return '—'
-  try { return format(new Date(normalized * 1000), 'MMM d, yyyy · h:mm a') } catch { return '—' }
+  try { return format(new Date(normalized * 1000), 'MMM d, yyyy · HH:mm') } catch { return '—' }
 }
 function fmtRel(unixSec) {
   const normalized = normalizeUnixSeconds(unixSec)
