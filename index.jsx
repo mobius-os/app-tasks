@@ -63,9 +63,10 @@ const CSS = `
   background: var(--surface-2, var(--surface)); color: var(--text); }
 .tk-title { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0; }
 .tk-actions { display: flex; gap: 8px; }
-.tk-iconbtn { flex: 0 0 auto; width: 44px; height: 44px; display: inline-flex; align-items: center;
-  justify-content: center; border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
+.tk-iconbtn { position: relative; flex: 0 0 auto; width: 36px; height: 36px; display: inline-flex; align-items: center;
+  justify-content: center; border-radius: 9px; border: 1px solid var(--border); background: var(--surface);
   color: var(--text); cursor: pointer; transition: background .14s ease, transform .1s ease; }
+.tk-iconbtn::after { content: ''; position: absolute; inset: -5px; } /* 44px hit area around the 36px box */
 .tk-iconbtn:active { transform: scale(0.94); }
 @media (hover: hover) { .tk-iconbtn:hover:not(:disabled) { background: var(--hover-wash, color-mix(in srgb, var(--text) 6%, var(--surface))); } }
 .tk-iconbtn:disabled { opacity: 0.5; cursor: default; }
@@ -136,12 +137,15 @@ const CSS = `
 /* /mobius-ui:Empty */
 
 /* mobius-ui:Button v1 — keep in sync; library candidate. Diverge below the marker only. */
-.tk-btn { min-height: 44px; padding: 10px 18px; border-radius: 11px; border: 0;
-  background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font-weight: 500; font-size: 14px; cursor: pointer;
-  font-family: var(--font); transition: background .14s ease, transform .1s ease; }
+/* Möbius's question-block Submit size for every text button, at natural width; a coarse pointer gets a 44px band. */
+.tk-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  width: fit-content; min-height: var(--card-action-height, 36px); padding: 0 var(--card-action-pad, 16px);
+  border: 1px solid var(--border); border-radius: var(--card-action-radius, 9px);
+  background: transparent; color: var(--text); font: 600 var(--card-action-font, 14px)/1.2 var(--font);
+  white-space: nowrap; cursor: pointer; transition: background .14s ease, transform .1s ease; }
+@media (any-pointer: coarse) { .tk-btn::after { content: ''; position: absolute; inset: -5px 0; } }
 .tk-btn:active { transform: scale(0.97); }
-.tk-btn-primary { background: var(--btn-fill, var(--surface-2)); color: var(--text); font-weight: 700;
-  box-shadow: inset 0 0 0 1px var(--btn-edge, color-mix(in srgb, var(--text) 12%, transparent)); }
+.tk-btn-primary { background: var(--btn-fill, var(--surface-2)); border-color: var(--btn-edge, color-mix(in srgb, var(--text) 12%, transparent)); }
 @media (hover: hover) {
   .tk-btn:hover:not(:disabled) { background: var(--hover-wash, color-mix(in srgb, var(--text) 6%, transparent)); }
   .tk-btn-primary:hover:not(:disabled) { background: var(--btn-fill-hover, color-mix(in srgb, var(--surface-2) 88%, var(--text))); }
@@ -175,7 +179,7 @@ const CSS = `
 .tk-detail-grid { display: grid; grid-template-columns: auto 1fr; gap: 12px 16px; padding: 16px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .tk-detail-k { font-size: 13px; color: var(--muted); }
 .tk-detail-v { font-size: 13.5px; text-align: right; font-weight: 500; word-break: break-word; }
-.tk-detail-actions { margin-top: 22px; display: flex; flex-direction: column; gap: 10px; }
+.tk-detail-actions { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 8px; }
 .tk-hint { margin-top: 16px; font-size: 12.5px; color: var(--muted); text-align: center; line-height: 1.5; }
 .tk-rel-time { color: var(--muted); }
 
