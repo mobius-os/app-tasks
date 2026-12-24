@@ -56,18 +56,18 @@ const CSS = `
 .tk-header-inner::after { content: ''; position: absolute; inset-inline: 16px; bottom: 0; height: 1px; background: var(--border); }
 .tk-brand { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
 .tk-mark { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 8px; display: flex;
-  align-items: center; justify-content: center; overflow: hidden; color: var(--accent); }
+  align-items: center; justify-content: center; overflow: hidden; color: var(--text); }
 .tk-mark img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; display: block; }
 .tk-mark-fallback { width: 34px; height: 34px; border-radius: 8px; display: none;
   align-items: center; justify-content: center; font-size: 32px; font-weight: 700; line-height: 1;
-  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+  background: var(--surface-2, var(--surface)); color: var(--text); }
 .tk-title { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0; }
-.tk-subtitle { display: block; margin-top: 1px; font-size: 12px; color: var(--muted); }
 .tk-actions { display: flex; gap: 8px; }
 .tk-iconbtn { flex: 0 0 auto; width: 44px; height: 44px; display: inline-flex; align-items: center;
   justify-content: center; border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
   color: var(--text); cursor: pointer; transition: background .14s ease, transform .1s ease; }
 .tk-iconbtn:active { transform: scale(0.94); }
+@media (hover: hover) { .tk-iconbtn:hover:not(:disabled) { background: var(--hover-wash, color-mix(in srgb, var(--text) 6%, var(--surface))); } }
 .tk-iconbtn:disabled { opacity: 0.5; cursor: default; }
 .tk-iconbtn svg { width: 18px; height: 18px; }
 .tk-iconbtn.is-spinning svg { animation: tk-spin 0.9s linear infinite; }
@@ -76,29 +76,33 @@ const CSS = `
 
 /* status pill */
 .tk-summary { display: flex; align-items: center; gap: 10px; margin: 14px 16px 6px; padding: 13px 16px;
-  border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
-.tk-summary.is-alert { background: color-mix(in srgb, var(--tk-amber) 12%, var(--surface)); border-color: color-mix(in srgb, var(--tk-amber) 40%, var(--border)); }
+  border-radius: 12px; background: var(--surface); }
+/* Amber here is the overdue warning state, not decoration. */
+.tk-summary.is-alert { background: color-mix(in srgb, var(--tk-amber) 12%, var(--surface)); }
 .tk-sync-pill { display: flex; align-items: center; gap: 8px; margin: 12px 16px 0; padding: 10px 12px;
   border-radius: 10px; border: 1px solid color-mix(in srgb, var(--tk-amber) 38%, var(--border));
   background: color-mix(in srgb, var(--tk-amber) 10%, var(--surface)); color: var(--text);
   font-size: 13px; line-height: 1.4; }
 .tk-sync-pill strong { font-weight: 700; }
 .tk-sync-pill svg { flex: 0 0 auto; width: 17px; height: 17px; color: var(--tk-amber); }
-.tk-summary-ico { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; color: var(--accent); }
+.tk-summary-ico { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .tk-summary.is-alert .tk-summary-ico { color: var(--tk-amber); }
 .tk-summary-ico svg { width: 20px; height: 20px; }
 .tk-summary-label { flex: 1; font-size: 15px; font-weight: 600; }
 .tk-summary-count { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
-.tk-summary.is-alert .tk-summary-count { color: var(--tk-amber); }
+.tk-summary.is-alert .tk-summary-count { color: var(--warning-text, var(--tk-amber)); }
 
 .tk-section-title { margin: 18px 16px 4px; font-size: 13px; font-weight: 700; letter-spacing: 0;
   color: var(--muted); }
 
 /* mobius-ui:Card v1 — keep in sync; library candidate. Diverge below the marker only. */
-.tk-list { display: flex; flex-direction: column; gap: 10px; padding: 8px 16px 0; }
-.tk-card { text-align: left; width: 100%; box-sizing: border-box; background: var(--surface);
-  border: 1px solid var(--border); border-radius: 12px; padding: 15px 16px; color: var(--text);
-  font-family: var(--font); cursor: pointer; transition: transform .1s ease, border-color .14s ease; }
+/* Plain rows split by inset hairlines, no perimeter border. */
+.tk-list { display: flex; flex-direction: column; padding: 4px 0 0; }
+.tk-card { position: relative; display: block; text-align: left; width: 100%; box-sizing: border-box; background: transparent;
+  border: 0; border-radius: 10px; padding: 15px 16px; color: var(--text);
+  font-family: var(--font); cursor: pointer; transition: transform .1s ease, background .14s ease; }
+.tk-card + .tk-card::before { content: ''; position: absolute; top: 0; left: 16px; right: 16px; border-top: 1px solid var(--border); }
+@media (hover: hover) { button.tk-card:hover { background: var(--surface); } }
 .tk-card:active { transform: scale(0.99); }
 .tk-card.is-readonly { cursor: default; }
 .tk-card.is-readonly:active { transform: none; }
@@ -106,24 +110,24 @@ const CSS = `
 .tk-card-top { display: flex; align-items: flex-start; gap: 10px; }
 .tk-note { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 600; line-height: 1.4; letter-spacing: 0;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.tk-badge { flex: 0 0 auto; font-size: 11.5px; font-weight: 700; padding: 4px 9px; border-radius: 20px;
+.tk-badge { flex: 0 0 auto; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 20px;
   white-space: nowrap; letter-spacing: 0; }
-.tk-badge.tone-active { color: var(--green); background: color-mix(in srgb, var(--green) 15%, transparent); }
-.tk-badge.tone-attention { color: var(--tk-amber); background: color-mix(in srgb, var(--tk-amber) 16%, transparent); }
-.tk-badge.tone-done { color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); }
+.tk-badge.tone-active { color: var(--green-text, var(--green)); background: color-mix(in srgb, var(--green) 15%, transparent); }
+.tk-badge.tone-attention { color: var(--warning-text, var(--tk-amber)); background: color-mix(in srgb, var(--tk-amber) 16%, transparent); }
+.tk-badge.tone-done { color: var(--green-text, var(--green)); background: color-mix(in srgb, var(--green) 13%, transparent); }
 .tk-badge.tone-muted { color: var(--muted); background: color-mix(in srgb, var(--text) 8%, transparent); }
 .tk-meta { margin-top: 12px; display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; }
 .tk-meta-k { font-size: 12.5px; color: var(--muted); }
 .tk-meta-v { font-size: 12.5px; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
-.tk-meta-v.is-attention { color: var(--tk-amber); font-weight: 650; }
+.tk-meta-v.is-attention { color: var(--warning-text, var(--tk-amber)); font-weight: 650; }
 /* /mobius-ui:Card */
 
 /* mobius-ui:Empty v1 — keep in sync; library candidate. Diverge below the marker only. */
 .tk-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px;
   margin: auto; padding: 56px 28px; color: var(--muted); }
 .tk-empty-mark { width: 64px; height: 64px; margin-bottom: 8px; border-radius: 18px; display: flex;
-  align-items: center; justify-content: center; color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  align-items: center; justify-content: center; color: var(--muted);
+  background: var(--surface); }
 .tk-empty-mark svg { width: 30px; height: 30px; }
 .tk-empty-title { font-size: 17px; font-weight: 700; color: var(--text); }
 .tk-empty-text { margin: 0; font-size: 14px; line-height: 1.6; max-width: 32ch; }
@@ -132,11 +136,16 @@ const CSS = `
 /* /mobius-ui:Empty */
 
 /* mobius-ui:Button v1 — keep in sync; library candidate. Diverge below the marker only. */
-.tk-btn { min-height: 44px; padding: 10px 18px; border-radius: 11px; border: 1px solid var(--border);
-  background: var(--surface); color: var(--text); font-weight: 600; font-size: 14px; cursor: pointer;
-  font-family: var(--font); transition: transform .1s ease; }
+.tk-btn { min-height: 44px; padding: 10px 18px; border-radius: 11px; border: 0;
+  background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font-weight: 500; font-size: 14px; cursor: pointer;
+  font-family: var(--font); transition: background .14s ease, transform .1s ease; }
 .tk-btn:active { transform: scale(0.97); }
-.tk-btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.tk-btn-primary { background: var(--btn-fill, var(--surface-2)); color: var(--text); font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--btn-edge, color-mix(in srgb, var(--text) 12%, transparent)); }
+@media (hover: hover) {
+  .tk-btn:hover:not(:disabled) { background: var(--hover-wash, color-mix(in srgb, var(--text) 6%, transparent)); }
+  .tk-btn-primary:hover:not(:disabled) { background: var(--btn-fill-hover, color-mix(in srgb, var(--surface-2) 88%, var(--text))); }
+}
 /* /mobius-ui:Button */
 
 /* mobius-ui:Focus v1 — keep in sync; library candidate. Diverge below the marker only. */
@@ -151,12 +160,15 @@ const CSS = `
 
 /* detail */
 .tk-detail-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px;
+  box-sizing: border-box; width: 100%; max-width: 760px; margin-inline: auto;
   padding: max(12px, var(--mobius-safe-top, env(safe-area-inset-top))) 12px 12px;
-  background: var(--surface); border-bottom: 1px solid var(--border); }
+  background: var(--bg); }
+.tk-detail-head::after { content: ''; position: absolute; inset-inline: 16px; bottom: 0; height: 1px; background: var(--border); }
 .tk-back { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 8px 12px 8px 8px;
-  border-radius: 10px; border: none; background: none; color: var(--accent); font-family: var(--font);
+  border-radius: 10px; border: none; background: none; color: var(--text); font-family: var(--font);
   font-size: 15px; font-weight: 600; cursor: pointer; }
 .tk-back svg { width: 20px; height: 20px; }
+@media (hover: hover) { .tk-back:hover { background: var(--hover-wash, color-mix(in srgb, var(--text) 6%, transparent)); } }
 .tk-detail-body { padding: 20px 18px 40px; max-width: 640px; margin: 0 auto; }
 .tk-detail-note { font-size: 18px; font-weight: 650; line-height: 1.45; margin: 0 0 8px; }
 .tk-detail-badge { margin-bottom: 20px; }
@@ -436,7 +448,6 @@ export default function TasksApp({ appId, token }) {
           </span>
           <div>
             <h1 className="tk-title">Tasks</h1>
-            <span className="tk-subtitle">Your agent’s scheduled check-ins</span>
           </div>
         </div>
         <div className="tk-actions">
