@@ -29,5 +29,24 @@
     "reads": false,
     "writes": "none",
     "execution": "none"
+  },
+  "store": {
+    "category": "productivity",
+    "tagline": "See every scheduled agent check-in.",
+    "description": "See your agent's scheduled check-ins at a glance — status, due times, and what needs attention. Reschedule or cancel through the agent.",
+    "keywords": [
+      "tasks",
+      "todo",
+      "projects",
+      "planning",
+      "checklist"
+    ],
+    "screenshots": [
+      {
+        "src": "static/store/tasks-screen.webp",
+        "alt": "Standalone Tasks app screen",
+        "label": "See every scheduled agent check-in in one place."
+      }
+    ]
   }
 }
