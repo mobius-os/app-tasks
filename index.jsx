@@ -1,12 +1,28 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { formatDistanceToNow, format } from 'date-fns'
 import {
-  ArrowLeft,
   ArrowRotateCw,
   Calendar,
-  Clock,
   TriangleExclamationErrorWarning,
 } from '@openai/apps-sdk-ui/components/Icon'
+import {
+  Alert,
+  AppHeader,
+  AppIcon,
+  AppShell,
+  Badge,
+  Button,
+  ContentContainer,
+  EmptyState,
+  IconButton,
+  List,
+  ListRow,
+  LoadingState,
+  PageHeader,
+  Section,
+  Stack,
+  StatusIndicator,
+} from '@mobius/ui'
 import { describeSchedule, readSchedules, readTasks, sortTasks, normalizeUnixSeconds, summarizeTasks } from './domain.js'
 
 // Tasks — a viewer for the agent's scheduled check-ins (its "self-reminders":
@@ -18,199 +34,29 @@ import { describeSchedule, readSchedules, readTasks, sortTasks, normalizeUnixSec
 // to the agent via a new chat. The app also reads platform app cron metadata
 // to show scheduled app jobs; those rows are read-only here.
 
+// Everything on screen is a part of the Möbius UI Kit; these are the only
+// rules of the app's own: plain rows, a settled check-in that steps back, the
+// turning refresh.
 const CSS = `
-/* mobius-ui:Root v1 — keep in sync; library candidate. */
-.tk-root { position: relative; display: flex; flex-direction: column; height: 100%;
-  width: 100%; max-width: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--font);
-  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
-  --tk-amber: #d99a2b; }
-.tk-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding: 0 0 32px; }
-/* /mobius-ui:Root */
-
-/* mobius-ui:Page — app-owned; a future-library candidate (no sync owed).
-   Reading column: the scroll owns the full-bleed scrollbar; this caps the CONTENT.
-   Full-bleed on phones, centered at 640px (matches the .tk-detail-body cap) on wide
-   viewports so the list and detail agree and the key/value gulf closes. */
-.tk-page { width: 100%; }
-@media (min-width: 760px) { .tk-page { max-width: 640px; margin-inline: auto; } }
-/* /mobius-ui:Page */
-
-/* mobius-ui:Scrollskin v2 — keep in sync; hidden by default, content stays scrollable. */
-.tk-scroll {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.tk-scroll::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-/* /mobius-ui:Scrollskin */
-
-/* mobius-ui:Header v1 — keep in sync; library candidate. */
-.tk-header { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; min-height: 48px;
-  padding: 0;
-  background: var(--bg); }
-.tk-header-inner { position: relative; width: 100%; max-width: 760px; margin-inline: auto; display: flex; align-items: center; gap: 12px;
-  padding: max(12px, var(--mobius-safe-top, env(safe-area-inset-top))) 16px 12px; }
-.tk-header-inner::after { content: ''; position: absolute; inset-inline: 16px; bottom: 0; height: 1px; background: var(--border); }
-.tk-brand { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
-.tk-mark { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 8px; display: flex;
-  align-items: center; justify-content: center; overflow: hidden; color: var(--text); }
-.tk-mark img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; display: block; }
-.tk-mark-fallback { width: 34px; height: 34px; border-radius: 8px; display: none;
-  align-items: center; justify-content: center; font-size: 32px; font-weight: 700; line-height: 1;
-  background: var(--surface-2, var(--surface)); color: var(--text); }
-.tk-title { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0; }
-.tk-actions { display: flex; gap: 8px; }
-.tk-iconbtn { position: relative; flex: 0 0 auto; width: 36px; height: 36px; display: inline-flex; align-items: center;
-  justify-content: center; border-radius: 9px; border: 1px solid var(--border); background: var(--surface);
-  color: var(--text); cursor: pointer; transition: background .14s ease, transform .1s ease; }
-.tk-iconbtn::after { content: ''; position: absolute; inset: -5px; } /* 44px hit area around the 36px box */
-.tk-iconbtn:active { transform: scale(0.94); }
-@media (hover: hover) { .tk-iconbtn:hover:not(:disabled) { background: var(--hover-wash, color-mix(in srgb, var(--text) 6%, var(--surface))); } }
-.tk-iconbtn:disabled { opacity: 0.5; cursor: default; }
-.tk-iconbtn svg { width: 18px; height: 18px; }
-.tk-iconbtn.is-spinning svg { animation: tk-spin 0.9s linear infinite; }
+/* Lists are plain rows split by inset hairlines, with no box around them: the
+   text stays on the page's line and only the hover wash reaches past it. */
+.tk-rows { margin-inline: calc(-1 * var(--m-space-3, 12px)); }
+.tk-rows > li { position: relative; }
+.tk-rows > li + li::before { content: ''; position: absolute; top: 0; left: var(--m-space-3, 12px); right: var(--m-space-3, 12px);
+  border-top: 1px solid var(--border-light, var(--border)); }
+.tk-note { margin: 0; font-size: var(--m-text-read, 15px); line-height: var(--m-leading-read, 24px); overflow-wrap: anywhere; }
+.tk-done .m-row__text { opacity: 0.62; }
+/* Name on the left, value on the right: a long date wraps, the name stays. */
+.tk-facts .m-row__text { flex: none; }
+.tk-facts .m-row__trail { flex: 1; min-width: 0; max-width: none; justify-content: flex-end; text-align: right; }
+.tk-spinning svg { animation: tk-spin 0.9s linear infinite; }
 @keyframes tk-spin { to { transform: rotate(360deg); } }
-/* /mobius-ui:Header */
-
-/* status pill */
-.tk-summary { display: flex; align-items: center; gap: 10px; margin: 14px 16px 6px; padding: 13px 16px;
-  border-radius: 12px; background: var(--surface); }
-/* Amber here is the overdue warning state, not decoration. */
-.tk-summary.is-alert { background: color-mix(in srgb, var(--tk-amber) 12%, var(--surface)); }
-.tk-sync-pill { display: flex; align-items: center; gap: 8px; margin: 12px 16px 0; padding: 10px 12px;
-  border-radius: 10px; border: 1px solid color-mix(in srgb, var(--tk-amber) 38%, var(--border));
-  background: color-mix(in srgb, var(--tk-amber) 10%, var(--surface)); color: var(--text);
-  font-size: 13px; line-height: 1.4; }
-.tk-sync-pill strong { font-weight: 700; }
-.tk-sync-pill svg { flex: 0 0 auto; width: 17px; height: 17px; color: var(--tk-amber); }
-.tk-summary-ico { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
-.tk-summary.is-alert .tk-summary-ico { color: var(--tk-amber); }
-.tk-summary-ico svg { width: 20px; height: 20px; }
-.tk-summary-label { flex: 1; font-size: 15px; font-weight: 600; }
-.tk-summary-count { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
-.tk-summary.is-alert .tk-summary-count { color: var(--warning-text, var(--tk-amber)); }
-
-.tk-section-title { margin: 18px 16px 4px; font-size: 13px; font-weight: 700; letter-spacing: 0;
-  color: var(--muted); }
-
-/* mobius-ui:Card v1 — keep in sync; library candidate. Diverge below the marker only. */
-/* Plain rows split by inset hairlines, no perimeter border. */
-.tk-list { display: flex; flex-direction: column; padding: 4px 0 0; }
-.tk-card { position: relative; display: block; text-align: left; width: 100%; box-sizing: border-box; background: transparent;
-  border: 0; border-radius: 10px; padding: 15px 16px; color: var(--text);
-  font-family: var(--font); cursor: pointer; transition: transform .1s ease, background .14s ease; }
-.tk-card + .tk-card::before { content: ''; position: absolute; top: 0; left: 16px; right: 16px; border-top: 1px solid var(--border); }
-@media (hover: hover) { button.tk-card:hover { background: var(--surface); } }
-.tk-card:active { transform: scale(0.99); }
-.tk-card.is-readonly { cursor: default; }
-.tk-card.is-readonly:active { transform: none; }
-.tk-card.is-done { opacity: 0.62; }
-.tk-card-top { display: flex; align-items: flex-start; gap: 10px; }
-.tk-note { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 600; line-height: 1.4; letter-spacing: 0;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.tk-badge { flex: 0 0 auto; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 20px;
-  white-space: nowrap; letter-spacing: 0; }
-.tk-badge.tone-active { color: var(--green-text, var(--green)); background: color-mix(in srgb, var(--green) 15%, transparent); }
-.tk-badge.tone-attention { color: var(--warning-text, var(--tk-amber)); background: color-mix(in srgb, var(--tk-amber) 16%, transparent); }
-.tk-badge.tone-done { color: var(--green-text, var(--green)); background: color-mix(in srgb, var(--green) 13%, transparent); }
-.tk-badge.tone-muted { color: var(--muted); background: color-mix(in srgb, var(--text) 8%, transparent); }
-.tk-meta { margin-top: 12px; display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; }
-.tk-meta-k { font-size: 12.5px; color: var(--muted); }
-.tk-meta-v { font-size: 12.5px; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
-.tk-meta-v.is-attention { color: var(--warning-text, var(--tk-amber)); font-weight: 650; }
-/* /mobius-ui:Card */
-
-/* mobius-ui:Empty v1 — keep in sync; library candidate. Diverge below the marker only. */
-.tk-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px;
-  margin: auto; padding: 56px 28px; color: var(--muted); }
-.tk-empty-mark { width: 64px; height: 64px; margin-bottom: 8px; border-radius: 18px; display: flex;
-  align-items: center; justify-content: center; color: var(--muted);
-  background: var(--surface); }
-.tk-empty-mark svg { width: 30px; height: 30px; }
-.tk-empty-title { font-size: 17px; font-weight: 700; color: var(--text); }
-.tk-empty-text { margin: 0; font-size: 14px; line-height: 1.6; max-width: 32ch; }
-.tk-spinner { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid var(--border);
-  border-top-color: var(--accent); animation: tk-spin 0.8s linear infinite; }
-/* /mobius-ui:Empty */
-
-/* mobius-ui:Button v1 — keep in sync; library candidate. Diverge below the marker only. */
-/* Möbius's question-block Submit size for every text button, at natural width; a coarse pointer gets a 44px band. */
-.tk-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  width: fit-content; min-height: var(--card-action-height, 36px); padding: 0 var(--card-action-pad, 16px);
-  border: 1px solid var(--border); border-radius: var(--card-action-radius, 9px);
-  background: transparent; color: var(--text); font: 600 var(--card-action-font, 14px)/1.2 var(--font);
-  white-space: nowrap; cursor: pointer; transition: background .14s ease, transform .1s ease; }
-@media (any-pointer: coarse) { .tk-btn::after { content: ''; position: absolute; inset: -5px 0; } }
-.tk-btn:active { transform: scale(0.97); }
-.tk-btn-primary { background: var(--btn-fill, var(--surface-2)); border-color: var(--btn-edge, color-mix(in srgb, var(--text) 12%, transparent)); }
-@media (hover: hover) {
-  .tk-btn:hover:not(:disabled) { background: var(--hover-wash, color-mix(in srgb, var(--text) 6%, transparent)); }
-  .tk-btn-primary:hover:not(:disabled) { background: var(--btn-fill-hover, color-mix(in srgb, var(--surface-2) 88%, var(--text))); }
-}
-/* /mobius-ui:Button */
-
-/* mobius-ui:Focus v1 — keep in sync; library candidate. Diverge below the marker only. */
-.tk-iconbtn:focus-visible,
-.tk-card:focus-visible,
-.tk-btn:focus-visible,
-.tk-back:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-/* /mobius-ui:Focus */
-
-/* detail */
-.tk-detail-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px;
-  box-sizing: border-box; width: 100%; max-width: 760px; margin-inline: auto;
-  padding: max(12px, var(--mobius-safe-top, env(safe-area-inset-top))) 12px 12px;
-  background: var(--bg); }
-.tk-detail-head::after { content: ''; position: absolute; inset-inline: 16px; bottom: 0; height: 1px; background: var(--border); }
-.tk-back { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 8px 12px 8px 8px;
-  border-radius: 10px; border: none; background: none; color: var(--text); font-family: var(--font);
-  font-size: 15px; font-weight: 600; cursor: pointer; }
-.tk-back svg { width: 20px; height: 20px; }
-@media (hover: hover) { .tk-back:hover { background: var(--hover-wash, color-mix(in srgb, var(--text) 6%, transparent)); } }
-.tk-detail-body { padding: 20px 18px 40px; max-width: 640px; margin: 0 auto; }
-.tk-detail-note { font-size: 18px; font-weight: 650; line-height: 1.45; margin: 0 0 8px; }
-.tk-detail-badge { margin-bottom: 20px; }
-.tk-detail-grid { display: grid; grid-template-columns: auto 1fr; gap: 12px 16px; padding: 16px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.tk-detail-k { font-size: 13px; color: var(--muted); }
-.tk-detail-v { font-size: 13.5px; text-align: right; font-weight: 500; word-break: break-word; }
-.tk-detail-actions { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 8px; }
-.tk-hint { margin-top: 16px; font-size: 12.5px; color: var(--muted); text-align: center; line-height: 1.5; }
-.tk-rel-time { color: var(--muted); }
-
-/* mobius-ui:ReducedMotion v1 — keep in sync; library candidate. Diverge below the marker only. */
-@media (prefers-reduced-motion: reduce) {
-  .tk-iconbtn,
-  .tk-card,
-  .tk-btn { transition: none; }
-  .tk-iconbtn:active,
-  .tk-card:active,
-  .tk-btn:active { transform: none; }
-  .tk-iconbtn.is-spinning svg,
-  .tk-spinner { animation: none; }
-}
-/* /mobius-ui:ReducedMotion */
-
-/* mobius-ui:CenteredRail v1 */
-@media (min-width: 900px) {
-  .tk-root {
-
-  }
-  .tk-header { width: min(100%, 760px); margin-inline: auto; }
-}
-/* /mobius-ui:CenteredRail */
+@media (prefers-reduced-motion: reduce) { .tk-spinning svg { animation: none; } }
 `
 
-const CLOCK = <Clock aria-hidden="true" />
-const CAL = <Calendar aria-hidden="true" />
-const ALERT = <TriangleExclamationErrorWarning aria-hidden="true" />
-const REFRESH = <ArrowRotateCw aria-hidden="true" />
-const BACK = <ArrowLeft aria-hidden="true" />
+// A check-in's state in the kit's words: only an overdue one asks for a look.
+const STATE = { attention: 'waiting', done: 'success' }
+const isSettled = (s) => s.key === 'done' || s.key === 'cancelled'
 
 function fmtAbs(unixSec) {
   const normalized = normalizeUnixSeconds(unixSec)
@@ -384,44 +230,45 @@ export default function TasksApp({ appId, token }) {
   // ---- Detail view ----
   if (current) {
     const s = current._s
+    const relative = fmtRel(current.due_at)
     return (
-      <div className="tk-root">
+      <AppShell
+        header={(
+          <AppHeader
+            back={{ label: 'Tasks', onClick: closeTask }}
+          />
+        )}
+      >
         <style>{CSS}</style>
-        <div className="tk-detail-head">
-          <button className="tk-back" onClick={closeTask} aria-label="Back to tasks">{BACK}<span>Tasks</span></button>
-        </div>
-        <div className="tk-scroll">
-          <div className="tk-detail-body">
-            <p className="tk-detail-note">{current.note || 'Untitled task'}</p>
-            <div className="tk-detail-badge"><span className={`tk-badge tone-${s.tone}`}>{s.label}</span></div>
-            <div className="tk-detail-grid">
-              <div className="tk-detail-k">Due</div>
-              <div className="tk-detail-v">{fmtAbs(current.due_at)}{fmtRel(current.due_at) && <><br /><span className="tk-rel-time">{fmtRel(current.due_at)}</span></>}</div>
-              <div className="tk-detail-k">Created</div>
-              <div className="tk-detail-v">{fmtAbs(current.created_at)}</div>
-              <div className="tk-detail-k">Status</div>
-              <div className="tk-detail-v">{current.status || 'pending'}</div>
-            </div>
-            <div className="tk-detail-actions">
-              {s.key !== 'done' && s.key !== 'cancelled' && (
+        <ContentContainer>
+          <PageHeader large title="Check-in" description={<StatusIndicator state={STATE[s.key]} label={s.label} />} />
+          <Stack gap={4}>
+            <p className="tk-note">{current.note || 'Untitled task'}</p>
+            <List className="tk-rows tk-facts" label="Details">
+              <ListRow title="Due" trail={`${fmtAbs(current.due_at)}${relative ? ` · ${relative}` : ''}`} />
+              <ListRow title="Created" trail={fmtAbs(current.created_at)} />
+              <ListRow title="Status" trail={current.status || 'pending'} />
+            </List>
+            <Stack direction="row" gap={2}>
+              {!isSettled(s) && (
                 <>
-                  <button className="tk-btn tk-btn-primary" onClick={() => askAgent(`Reschedule this check-in: "${current.note}". New timing: `, 'reschedule')}>Ask agent to reschedule</button>
-                  <button className="tk-btn" onClick={() => askAgent(`Mark this check-in as done: "${current.note}".`, 'done')}>Mark done</button>
-                  <button className="tk-btn" onClick={() => askAgent(`Cancel this scheduled check-in: "${current.note}".`, 'cancel')}>Cancel task</button>
+                  <Button onClick={() => askAgent(`Reschedule this check-in: "${current.note}". New timing: `, 'reschedule')}>Ask agent to reschedule</Button>
+                  <Button variant="outline" onClick={() => askAgent(`Mark this check-in as done: "${current.note}".`, 'done')}>Mark done</Button>
+                  <Button variant="outline" onClick={() => askAgent(`Cancel this scheduled check-in: "${current.note}".`, 'cancel')}>Cancel task</Button>
                 </>
               )}
-              <button className="tk-btn" onClick={() => askAgent(`About my scheduled check-in "${current.note}": `, 'discuss')}>Discuss with agent</button>
-            </div>
-            <p className="tk-hint">Scheduling lives with your agent — these actions open a chat so it can update the task.</p>
-          </div>
-        </div>
-      </div>
+              <Button variant="outline" onClick={() => askAgent(`About my scheduled check-in "${current.note}": `, 'discuss')}>Discuss with agent</Button>
+            </Stack>
+            <p className="m-section__description">Scheduling lives with your agent — these actions open a chat so it can update the task.</p>
+          </Stack>
+        </ContentContainer>
+      </AppShell>
     )
   }
 
   // ---- List view ----
   const loading = tasks === null
-  // Tasks and schedules load independently; the empty/error/pill gates must
+  // Tasks and schedules load independently; the empty/error/alert gates must
   // consider BOTH so a failed schedules fetch is never shown as "nothing
   // scheduled". anyError surfaces whichever source failed; anyRetained means at
   // least one source is still showing prior data.
@@ -429,118 +276,80 @@ export default function TasksApp({ appId, token }) {
   const anyRetained = retained || scheduleRetained
   const hasContent = sorted.length > 0 || scheduledApps.length > 0
   return (
-    <div className="tk-root">
+    <AppShell
+      header={(
+        <AppHeader
+          title="Tasks"
+          icon={<AppIcon name="Tasks" src={appId ? `/api/apps/${appId}/icon?size=64` : undefined} size={34} />}
+          actions={(
+            <IconButton label="Refresh tasks" icon={<ArrowRotateCw />} onClick={refresh} disabled={refreshing}
+              className={refreshing ? 'tk-spinning' : undefined} />
+          )}
+        />
+      )}
+    >
       <style>{CSS}</style>
-      <header className="tk-header">
-        <div className="tk-header-inner">
-        <div className="tk-brand">
-          <span className="tk-mark">
-            {appId ? (
-              <img
-                src={`/api/apps/${appId}/icon?size=64`}
-                alt=""
-                width={34}
-                height={34}
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none'
-                  const f = e.currentTarget.nextElementSibling
-                  if (f) f.style.display = 'flex'
-                }}
-              />
-            ) : null}
-            <span className="tk-mark-fallback" aria-hidden="true">·</span>
-          </span>
-          <div>
-            <h1 className="tk-title">Tasks</h1>
-          </div>
-        </div>
-        <div className="tk-actions">
-          <button className={`tk-iconbtn${refreshing ? ' is-spinning' : ''}`} onClick={refresh} disabled={refreshing} aria-label="Refresh tasks">{REFRESH}</button>
-        </div>
-        </div>
-      </header>
-
-      <div className="tk-scroll">
-        <div className="tk-page">
-        {loading && <div className="tk-empty"><div className="tk-spinner" /><div className="tk-empty-title">Loading tasks…</div></div>}
+      <ContentContainer>
+        {loading && <LoadingState label="Loading tasks…" />}
 
         {!loading && anyError && !hasContent && !anyRetained && (
-          <div className="tk-empty">
-            <div className="tk-empty-mark" aria-hidden="true">{ALERT}</div>
-            <div className="tk-empty-title">{anyError.title}</div>
-            <p className="tk-empty-text">{anyError.message}</p>
-            <button className="tk-btn" onClick={refresh}>Try again</button>
-          </div>
+          <EmptyState icon={<TriangleExclamationErrorWarning />} title={anyError.title}
+            actions={<Button onClick={refresh}>Try again</Button>}>
+            {anyError.message}
+          </EmptyState>
         )}
 
         {!loading && (!anyError || anyRetained) && !hasContent && (
-          <div className="tk-empty">
-            <div className="tk-empty-mark" aria-hidden="true">{CAL}</div>
-            <div className="tk-empty-title">No scheduled tasks</div>
-            <p className="tk-empty-text">When your agent schedules a check-in or app job, it shows up here.</p>
-          </div>
+          <EmptyState icon={<Calendar />} title="No scheduled tasks">
+            When your agent schedules a check-in or app job, it shows up here.
+          </EmptyState>
         )}
 
-        {!loading && anyError && (hasContent || anyRetained) && (
-          <div className="tk-sync-pill" role="status">
-            <span aria-hidden="true">{ALERT}</span>
-            <span><strong>{anyError.offline ? 'Offline' : 'Refresh failed'}</strong> {anyError.message}</span>
-          </div>
-        )}
+        <Stack gap={6}>
+          {!loading && anyError && (hasContent || anyRetained) && (
+            <Alert tone="warning" title={anyError.offline ? 'Offline' : 'Refresh failed'}>{anyError.message}</Alert>
+          )}
 
-        {!loading && sorted.length > 0 && (
-          <>
-            <div className={`tk-summary${attentionCount > 0 ? ' is-alert' : ''}`}>
-              <span className="tk-summary-ico" aria-hidden="true">{attentionCount > 0 ? ALERT : CLOCK}</span>
-              <span className="tk-summary-label">{attentionCount > 0 ? 'Needs attention' : 'Upcoming'}</span>
-              <span className="tk-summary-count">{attentionCount > 0 ? attentionCount : upcomingCount}</span>
-            </div>
-            <div className="tk-section-title">Self-reminders</div>
-            <div className="tk-list">
-              {sorted.map((t) => {
-                const s = t._s
-                return (
-                  <button key={t.id} className={`tk-card${s.key === 'done' || s.key === 'cancelled' ? ' is-done' : ''}`} onClick={() => openTask(t.id)}>
-                    <div className="tk-card-top">
-                      <div className="tk-note">{t.note || 'Untitled task'}</div>
-                      <span className={`tk-badge tone-${s.tone}`}>{s.label}</span>
-                    </div>
-                    <div className="tk-meta">
-                      <div className="tk-meta-k">{s.key === 'attention' ? 'Was due' : s.key === 'done' || s.key === 'cancelled' ? 'Due' : 'Next'}</div>
-                      <div className={`tk-meta-v${s.key === 'attention' ? ' is-attention' : ''}`}>{fmtAbs(t.due_at)}{fmtRel(t.due_at) ? ` · ${fmtRel(t.due_at)}` : ''}</div>
-                      <div className="tk-meta-k">Created</div>
-                      <div className="tk-meta-v">{fmtRel(t.created_at) || fmtAbs(t.created_at)}</div>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          </>
-        )}
+          {!loading && sorted.length > 0 && (
+            <Section title="Self-reminders" actions={attentionCount > 0
+              ? <Badge tone="warning">{attentionCount} need{attentionCount === 1 ? 's' : ''} attention</Badge>
+              : <Badge>{upcomingCount} upcoming</Badge>}>
+              <List className="tk-rows" label="Self-reminders">
+                {sorted.map((t) => {
+                  const s = t._s
+                  const lead = s.key === 'attention' ? 'Was due' : isSettled(s) ? 'Due' : 'Next'
+                  const relative = fmtRel(t.due_at)
+                  return (
+                    <ListRow key={t.id} wrap chevron className={isSettled(s) ? 'tk-done' : undefined}
+                      title={t.note || 'Untitled task'}
+                      subtitle={(
+                        <>
+                          <StatusIndicator state={STATE[s.key]} label={s.label} /> · Created {fmtRel(t.created_at) || fmtAbs(t.created_at)}
+                          <br />{lead} {fmtAbs(t.due_at)}{relative ? ` · ${relative}` : ''}
+                        </>
+                      )}
+                      onClick={() => openTask(t.id)} />
+                  )
+                })}
+              </List>
+            </Section>
+          )}
 
-        {!loading && scheduledApps.length > 0 && (
-          <>
-            <div className="tk-section-title">Scheduled apps</div>
-            <div className="tk-list">
-              {scheduledApps.map((job) => (
-                <div key={job.id} className="tk-card is-readonly">
-                  <div className="tk-card-top">
-                    <div className="tk-note">{job.name || 'Untitled app'}</div>
-                    <span className="tk-badge tone-muted">{job.slug || `app ${job.id}`}</span>
-                  </div>
-                  <div className="tk-meta">
-                    <div className="tk-meta-k">Schedule</div>
-                    <div className="tk-meta-v">{describeSchedule(job)}</div>
-                    <div className="tk-meta-k">Job</div>
-                    <div className="tk-meta-v">{job.job || 'job.sh'}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-        </div>
-      </div>
-    </div>
+          {!loading && scheduledApps.length > 0 && (
+            <Section title="Scheduled apps">
+              <List className="tk-rows" label="Scheduled apps">
+                {scheduledApps.map((job) => (
+                  <ListRow key={job.id} wrap
+                    lead={<AppIcon name={job.name || 'App'} src={`/api/apps/${job.id}/icon?size=64`} size={32} />}
+                    title={job.name || 'Untitled app'}
+                    subtitle={`${describeSchedule(job)} · ${job.job || 'job.sh'}`}
+                    trail={<Badge>{job.slug || `app ${job.id}`}</Badge>} />
+                ))}
+              </List>
+            </Section>
+          )}
+        </Stack>
+      </ContentContainer>
+    </AppShell>
   )
 }
