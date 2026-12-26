@@ -48,7 +48,7 @@ const CSS = `
 .tk-done .m-row__text { opacity: 0.62; }
 /* Name on the left, value on the right: a long date wraps, the name stays. */
 .tk-facts .m-row__text { flex: none; }
-.tk-facts .m-row__trail { flex: 1; min-width: 0; justify-content: flex-end; text-align: right; }
+.tk-facts .m-row__trail { flex: 1; min-width: 0; max-width: none; justify-content: flex-end; text-align: right; }
 .tk-spinning svg { animation: tk-spin 0.9s linear infinite; }
 @keyframes tk-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .tk-spinning svg { animation: none; } }
