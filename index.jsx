@@ -35,8 +35,8 @@ import { describeSchedule, readSchedules, readTasks, sortTasks, normalizeUnixSec
 // to show scheduled app jobs; those rows are read-only here.
 
 // Everything on screen is a part of the Möbius UI Kit; these are the only
-// rules of the app's own: plain rows, a settled check-in that steps back, the
-// turning refresh.
+// rules of the app's own: plain rows that stay short, a settled check-in that steps
+// back, the turning refresh.
 const CSS = `
 /* Lists are plain rows split by inset hairlines, with no box around them: the
    text stays on the page's line and only the hover wash reaches past it. */
@@ -45,7 +45,12 @@ const CSS = `
 .tk-rows > li + li::before { content: ''; position: absolute; top: 0; left: var(--m-space-3, 12px); right: var(--m-space-3, 12px);
   border-top: 1px solid var(--border-light, var(--border)); }
 .tk-note { margin: 0; font-size: var(--m-text-read, 15px); line-height: var(--m-leading-read, 24px); overflow-wrap: anywhere; }
-.tk-done .m-row__text { opacity: 0.62; }
+.tk-done .m-row__title { opacity: 0.62; }
+/* In the list a long note or app name stops after three lines (the check-in's
+   own screen has all of the note), and a long app slug gives way to the name. */
+.tk-rows .m-row__title { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: normal; }
+.tk-rows:not(.tk-facts) .m-row__trail { min-width: 0; }
+.tk-rows .m-badge { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Name on the left, value on the right: a long date wraps, the name stays. */
 .tk-facts .m-row__text { flex: none; }
 .tk-facts .m-row__trail { flex: 1; min-width: 0; max-width: none; justify-content: flex-end; text-align: right; }
