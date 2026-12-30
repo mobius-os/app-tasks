@@ -67,7 +67,8 @@ async function bundleAndImport() {
     tsconfig: false,
     transform: { jsx: 'react-jsx' },
     external: RUNTIME_LIBS,
-    resolve: { modules: [nm, 'node_modules'] },
+    // The platform compiler resolves @mobius/ui to the kit it ships.
+    resolve: { modules: [nm, 'node_modules'], alias: { '@mobius/ui': join(nm, '../public/mobius-ui.js') } },
   })
   await build.write({ file: bundled, format: 'es' })
   await build.close()
@@ -175,6 +176,8 @@ function installGlobals() {
     matchMedia: () => ({ matches: false, addEventListener: noop, removeEventListener: noop }),
   }
   globalThis.document = {
+    // The kit adds its stylesheet once; here it finds it already in place.
+    getElementById: () => ({ dataset: {} }),
     addEventListener: noop,
     removeEventListener: noop,
     visibilityState: 'visible',
